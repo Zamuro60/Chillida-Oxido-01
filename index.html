@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Escultura 3D</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #ffffff; }
+  #stage { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+  #stage:active { cursor: grabbing; }
+  #msg { position: fixed; inset: 0; display: grid; place-items: center; font: 14px system-ui, sans-serif; color: #8a8079; pointer-events: none; }
+</style>
+
+</head>
+<body>
+<canvas id="stage" aria-label="Escultura de acero oxidado en 3D. Arrastra para girarla."></canvas>
+<div id="msg">Cargando escultura…</div>
+
+<script type="application/json" id="sculpt-data">{"aspect":0.8174,"shapes":[{"hole":false,"pts":[[0.9934,0.2046],[0.9285,0.2005],[0.8537,0.2019],[0.8504,0.1978],[0.846,0.1804],[0.8317,0.1454],[0.8152,0.1171],[0.791,0.0875],[0.7536,0.0579],[0.7239,0.0444],[0.6997,0.0377],[0.6711,0.0363],[0.6513,0.0404],[0.6491,0.0431],[0.6326,0.0458],[0.5875,0.0606],[0.5545,0.0754],[0.5402,0.0754],[0.505,0.0525],[0.4719,0.0417],[0.4422,0.039],[0.4213,0.0417],[0.4004,0.0485],[0.3322,0.0781],[0.3113,0.0915],[0.2893,0.1104],[0.2585,0.1521],[0.2376,0.2005],[0.22,0.2005],[0.2178,0.1978],[0.2167,0.1171],[0.1287,0.1158],[0.0902,0.1373],[0.0902,0.1978],[0.088,0.2005],[0.044,0.1992],[0.0099,0.2153],[0.0044,0.5882],[0.0429,0.611],[0.1749,0.6205],[0.1969,0.6703],[0.2244,0.7066],[0.2541,0.7308],[0.3014,0.7577],[0.3025,0.9233],[0.3135,0.9367],[0.3575,0.9758],[0.9087,0.9758],[0.9153,0.9704],[0.9164,0.9381],[0.9186,0.9354],[0.923,0.8237],[0.9252,0.821],[0.9285,0.7106],[0.9329,0.6568],[0.9384,0.6541],[0.9835,0.6528],[0.9868,0.6447],[0.9879,0.4576],[0.9912,0.3728],[0.9912,0.2826],[0.9934,0.2799]]},{"hole":true,"pts":[[0.1485,0.3203],[0.2541,0.3217],[0.2618,0.3486],[0.2673,0.3594],[0.3113,0.358],[0.3817,0.3109],[0.374,0.284],[0.3707,0.2598],[0.3707,0.2355],[0.374,0.2127],[0.3817,0.1911],[0.4004,0.1669],[0.4136,0.1642],[0.4389,0.1763],[0.4642,0.2019],[0.4621,0.2598],[0.4642,0.2625],[0.4687,0.2974],[0.4884,0.354],[0.5039,0.3822],[0.5104,0.3863],[0.5611,0.3863],[0.6205,0.3203],[0.6051,0.2867],[0.6018,0.2705],[0.6007,0.2207],[0.6051,0.2019],[0.6172,0.179],[0.6249,0.1696],[0.6381,0.1682],[0.6601,0.1817],[0.6876,0.2167],[0.6997,0.2517],[0.703,0.2813],[0.7052,0.284],[0.7063,0.319],[0.8295,0.323],[0.8251,0.5316],[0.8229,0.5357],[0.7888,0.5357],[0.7855,0.5316],[0.7833,0.5182],[0.7767,0.502],[0.7635,0.4791],[0.7448,0.4549],[0.714,0.4293],[0.7074,0.4266],[0.648,0.4226],[0.6018,0.4953],[0.6216,0.5182],[0.6315,0.5343],[0.6392,0.5626],[0.6392,0.603],[0.6282,0.6393],[0.6062,0.6662],[0.5908,0.6756],[0.5787,0.6756],[0.571,0.6622],[0.5633,0.6312],[0.56,0.6258],[0.5545,0.5734],[0.5512,0.5653],[0.5115,0.5545],[0.4895,0.5518],[0.4874,0.5491],[0.4246,0.5491],[0.4224,0.5814],[0.4257,0.6245],[0.4334,0.6568],[0.4466,0.6891],[0.4653,0.7174],[0.4863,0.7402],[0.5071,0.755],[0.5578,0.7806],[0.5567,0.8371],[0.5523,0.8412],[0.4411,0.8398],[0.4257,0.6851],[0.4169,0.6783],[0.3718,0.6595],[0.3454,0.6595],[0.3278,0.638],[0.319,0.6178],[0.308,0.5801],[0.3014,0.5357],[0.2981,0.5303],[0.2629,0.5222],[0.2508,0.5168],[0.1793,0.5061],[0.1452,0.498],[0.1463,0.3378]]}]}</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+(function () {
+  var D = JSON.parse(document.getElementById('sculpt-data').textContent);
+  var msg = document.getElementById('msg');
+  if (!window.THREE || !THREE.OrbitControls) { msg.textContent = 'No se pudo cargar el visor 3D.'; return; }
+
+  var WU = 4.0, HU = WU * D.aspect, DEPTH = 0.56, BEV = 0.007;
+  var canvas = document.getElementById('stage');
+  var renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, alpha: true });
+  renderer.setClearColor(0x000000, 0);
+  renderer.outputEncoding = THREE.sRGBEncoding;
+
+  var scene = new THREE.Scene();
+  var camera = new THREE.PerspectiveCamera(32, 1, 0.1, 100);
+  var target = new THREE.Vector3(0, HU * 0.46, 0);
+
+  /* Lights: warm key from upper left, cool fill, rim from behind. */
+  scene.add(new THREE.HemisphereLight(0xfff3e6, 0x7d6c5f, 0.95));
+  var key = new THREE.DirectionalLight(0xfff0e0, 1.25);
+  key.position.set(-5, 8, 6);
+  scene.add(key);
+  var fill = new THREE.DirectionalLight(0xdfe8ff, 0.35); fill.position.set(6, 3, 4); scene.add(fill);
+  var rim = new THREE.DirectionalLight(0xffe2c4, 0.5); rim.position.set(2, 5, -7); scene.add(rim);
+
+  var pivot = new THREE.Group();
+  scene.add(pivot);
+
+  /* Rust texture for the sides, painted in the browser. */
+  function rustCanvas() {
+    var S = 512, c = document.createElement('canvas'); c.width = c.height = S; var x = c.getContext('2d');
+    x.fillStyle = '#4b2b1d'; x.fillRect(0, 0, S, S);
+    var pal = ['#7a3b1d', '#a5522a', '#c4713a', '#5b3524', '#2f1d15', '#b88a5a', '#8a4a28'];
+    var seed = 7; function rnd() { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }
+    for (var i = 0; i < 320; i++) {
+      var px = rnd() * S, py = rnd() * S, r = 6 + rnd() * 64, col = pal[Math.floor(rnd() * pal.length)];
+      [[0, 0], [S, 0], [-S, 0], [0, S], [0, -S]].forEach(function (o) {
+        var g = x.createRadialGradient(px + o[0], py + o[1], 0, px + o[0], py + o[1], r);
+        g.addColorStop(0, col); g.addColorStop(1, 'rgba(0,0,0,0)');
+        x.globalAlpha = 0.1 + rnd() * 0.28; x.fillStyle = g; x.beginPath(); x.arc(px + o[0], py + o[1], r, 0, 7); x.fill();
+      });
+    }
+    x.globalAlpha = 1;
+    var im = x.getImageData(0, 0, S, S), d = im.data;
+    for (var k = 0; k < d.length; k += 4) { var n = (rnd() - 0.5) * 16; d[k] += n; d[k + 1] += n * 0.8; d[k + 2] += n * 0.6; }
+    x.putImageData(im, 0, 0);
+    return c;
+  }
+  var sideTex = new THREE.CanvasTexture(rustCanvas());
+  sideTex.wrapS = sideTex.wrapT = THREE.RepeatWrapping; sideTex.encoding = THREE.sRGBEncoding; sideTex.anisotropy = 4;
+
+  /* Shape from the traced contour: outer outline plus the window cut-outs. */
+  function toPath(pts, P) {
+    var p = new P();
+    pts.forEach(function (q, i) { var x = q[0] * WU, y = (1 - q[1]) * HU; if (i) p.lineTo(x, y); else p.moveTo(x, y); });
+    p.closePath(); return p;
+  }
+  var outer = D.shapes.filter(function (s) { return !s.hole; })[0];
+  var shape = toPath(outer.pts, THREE.Shape);
+  D.shapes.filter(function (s) { return s.hole; }).forEach(function (h) { shape.holes.push(toPath(h.pts, THREE.Path)); });
+
+  var geo = new THREE.ExtrudeGeometry(shape, { depth: DEPTH, bevelEnabled: false, curveSegments: 1 });
+  geo.computeBoundingBox();
+  var bb = geo.boundingBox;
+  var cx = (bb.min.x + bb.max.x) / 2, miny = bb.min.y;
+  geo.translate(-cx, -miny, -DEPTH / 2);
+  /* UVs: caps use the photo in its own frame; sides use a free-running pattern. */
+  var pos = geo.attributes.position, uv = geo.attributes.uv;
+  geo.groups.forEach(function (g) {
+    for (var i = g.start; i < g.start + g.count; i++) {
+      var x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+      if (g.materialIndex === 0) uv.setXY(i, (x + cx) / WU, (y + miny) / HU);
+      else uv.setXY(i, (x + z * 0.9) * 0.55, (y - z * 0.6) * 0.55);
+    }
+  });
+  uv.needsUpdate = true;
+
+  var mesh = null;
+  function build(photo) {
+    var capMat = new THREE.MeshStandardMaterial({ map: photo, bumpMap: photo, bumpScale: 0.35, roughness: 0.88, metalness: 0.12 });
+    var sideMat = new THREE.MeshStandardMaterial({ map: sideTex, bumpMap: sideTex, bumpScale: 0.5, roughness: 0.92, metalness: 0.1, color: 0xd9c2b2 });
+    mesh = new THREE.Mesh(geo, [capMat, sideMat]);
+        pivot.add(mesh);
+    msg.hidden = true; msg.style.display = 'none';
+  }
+  var img = new Image();
+  img.onload = function () {
+    var t = new THREE.Texture(img); t.encoding = THREE.sRGBEncoding; t.anisotropy = 8; t.needsUpdate = true; build(t);
+  };
+  img.onerror = function () { msg.textContent = 'No se pudo cargar la textura.'; };
+  img.src = 'escultura.jpg';
+
+  /* Camera and controls. */
+  var controls = new THREE.OrbitControls(camera, canvas);
+  controls.target.copy(target); controls.enablePan = false; controls.enableDamping = true; controls.dampingFactor = 0.08;
+  controls.minDistance = 4.5; controls.maxDistance = 26; controls.rotateSpeed = 0.8;
+
+  function fitDistance() {
+    var vf = THREE.MathUtils.degToRad(camera.fov), asp = camera.aspect;
+    var dv = (HU * 1.45 / 2) / Math.tan(vf / 2);
+    var dh = (WU * 1.08 / 2) / (Math.tan(vf / 2) * asp);
+    return Math.max(dv, dh);
+  }
+  var userMoved = false;
+  function placeCamera(theta, phi, r) {
+    var s = new THREE.Spherical(r, phi, theta); var v = new THREE.Vector3().setFromSpherical(s).add(target);
+    camera.position.copy(v); controls.update();
+  }
+  function resize() {
+    var w = window.innerWidth, h = window.innerHeight;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+    if (!userMoved) placeCamera(-0.36, 1.36, fitDistance());
+  }
+  controls.addEventListener('start', function () { userMoved = true; tween = null; spinning = false; });
+  window.addEventListener('resize', resize); resize();
+
+  /* Turntable and view presets. */
+  var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var spinning = !reduce, speed = 0.42, tween = null;
+  function ease(t) { return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
+
+  var last = performance.now();
+  function frame(now) {
+    var dt = Math.min(0.05, (now - last) / 1000); last = now;
+    if (tween) {
+      var k = Math.min(1, (now - tween.t0) / tween.dur), e = ease(k);
+      var th = tween.th0 + (tween.th1 - tween.th0) * e, ph = tween.ph0 + (tween.ph1 - tween.ph0) * e, r = tween.r0 + (tween.r1 - tween.r0) * e;
+      camera.position.copy(new THREE.Vector3().setFromSpherical(new THREE.Spherical(r, ph, th)).add(target));
+      pivot.rotation.y = tween.y0 + (tween.y1 - tween.y0) * e;
+      if (k >= 1) tween = null;
+    } else if (spinning) { pivot.rotation.y += speed * dt; }
+    controls.update();
+    renderer.render(scene, camera);
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
